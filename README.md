@@ -50,6 +50,12 @@ python -m venv .venv
 
 Pages 托管 `static/`；Pages Functions 将同源的 `/api/*` 和 `/media/*` 请求转发给另行运行的 Python 应用。Python 服务不是 Flask 应用，也不会运行在 Pages 上。此配置需要 Cloudflare Pages、Zero Trust Access、Tunnel 和一台持续运行 Python 3.10+ 的主机；不需要 Docker 或 Cloudflare Containers。
 
+### Cloudflare 免费计划的范围
+
+免费计划可以托管此处的静态前端，并运行轻量 Pages Functions 代理；Workers Free 的请求额度为每账户每天共享 100,000 次，每次调用 CPU 时间上限为 10 ms。它**不能直接托管本项目的完整 Python 应用**：应用使用 `ThreadingHTTPServer`、阻塞式 `requests`、进程内会话和媒体令牌状态、加密依赖，以及支持 Range 和 HLS 的视频转发。把 Python 文件上传到 Pages 不会让它变成可运行的 Pages Function。Cloudflare Containers 不是免费计划提供的运行方式。
+
+因此，若只使用 Cloudflare 免费计划，仍须在 Cloudflare 以外运行后端（例如自己的、持续开机的电脑），并通过 Tunnel 与 Access 安全连接。若没有可持续运行后端的主机，当前版本不能完整部署为免费 Cloudflare 托管的可用播放器；需要另选后端主机或投入专门的 Worker 端口移植工作。仅把静态页面部署到 Pages 可以展示界面，但浏览、搜索、剧集与播放 API 不会工作。视频媒体应由后端转发，而不是经免费 Worker 承载。
+
 **安全前提：此应用原本仅供本机使用，不适合公开或多租户访问。** Pages 代理禁止通过界面保存连接设置，以免远程用户修改共享的后端地址和密钥；请在主机上配置这些值。必须在启用代理之前完成以下访问控制，且只允许可信用户访问。不要直接将 8790 或内置红果后端暴露到互联网；Cloudflare Tunnel 和 Access 不能代替对主机本身的保护。
 
 1. 在主机上安装本仓库的 Python 依赖，运行 `python app.py --host 127.0.0.1 --port 8790`，并保持进程运行。按需在**主机**上配置 `HONGGUO_BASE_URL` 和 `HONGGUO_API_KEY`，或使用默认内置红果后端。服务状态和媒体会话存于内存，因此应使用单个持久运行的实例，重启后会话会失效。
