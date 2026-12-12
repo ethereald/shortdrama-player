@@ -46,6 +46,26 @@ python -m venv .venv
 
 按 **Ctrl+C** 停止服务。端口被占用时使用 `python app.py --port 8791 --open`。服务默认只监听本机。
 
+## Cloudflare Pages（仅供受信任的用户使用）
+
+Pages 托管 `static/`；Pages Functions 将同源的 `/api/*` 和 `/media/*` 请求转发给另行运行的 Python 应用。Python 服务不是 Flask 应用，也不会运行在 Pages 上。此配置需要 Cloudflare Pages、Zero Trust Access、Tunnel 和一台持续运行 Python 3.10+ 的主机；不需要 Docker 或 Cloudflare Containers。
+
+**安全前提：此应用原本仅供本机使用，不适合公开或多租户访问。** 连接设置可修改所有用户共享的后端地址和密钥，也可能访问后端主机的内部网络。必须在启用代理之前完成以下访问控制，且只允许可信用户访问。不要直接将 8790 或内置红果后端暴露到互联网；Cloudflare Tunnel 和 Access 不能代替对主机本身的保护。
+
+1. 在主机上安装本仓库的 Python 依赖，运行 `python app.py --host 127.0.0.1 --port 8790`，并保持进程运行。按需在**主机**上配置 `HONGGUO_BASE_URL` 和 `HONGGUO_API_KEY`，或使用默认内置红果后端。服务状态和媒体会话存于内存，因此应使用单个持久运行的实例，重启后会话会失效。
+2. 创建 Cloudflare Tunnel，将专用 HTTPS 主机名（例如 `backend.example.com`）指向 `http://127.0.0.1:8790`。在 Zero Trust 中为该主机名创建覆盖所有路径的自托管 Access 应用，创建服务令牌，并添加仅允许该令牌的 **Service Auth** 策略。阻止绕过 Tunnel 直接访问 Python 服务；不要把该服务令牌发给浏览器或用户。
+3. 将此仓库连接到 Cloudflare Pages。框架预设选 **None**，构建命令留空，构建输出目录填 `static`，根目录为仓库根目录。`wrangler.toml` 配置的是 Pages，而不是独立 Worker；无需 `npm install` 或前端构建。
+4. 在 Pages 的运行时环境变量设置中，为 Production 和每个使用的 Preview 环境分别设置：
+   - `BACKEND_ORIGIN`：上一步 Tunnel 的 HTTPS 源地址，例如 `https://backend.example.com`，不含路径、查询或末尾凭据。
+   - `CF_ACCESS_CLIENT_ID`、`CF_ACCESS_CLIENT_SECRET`：上一步服务令牌的 Client ID 和 Client Secret，均作为 **Secret** 保存，不要提交到 Git。
+   更改变量后重新部署。未完整配置时代理返回 503；不要将令牌写入 `wrangler.toml`。
+5. 在公开使用前，为 Pages 的**所有可访问域名和路径**配置 Cloudflare Access 自托管应用，限定可信用户，包括自定义域名、`*.pages.dev` 生产域名和每个启用的预览域名。未受保护的预览部署应禁用或单独保护；不要假定保护自定义域名会自动保护 `pages.dev`。在未认证浏览器中检查每个域名的 `/`、`/api/health` 和 `/media/...` 都需要登录。配置自定义域名时通过 Pages 仪表板添加并按提示设置 DNS。
+6. 使用可信账户登录 Pages，确认 `/api/health` 返回 JSON，在界面中测试列表、搜索和播放。检查未带服务令牌直接访问后端主机名被 Access 拒绝。媒体 Range、HLS 清单及会话 Cookie 均通过同源代理转发。
+
+Pages 和 Access 的实际创建、DNS、令牌及持续运行的后端必须在自己的 Cloudflare 账户和主机上配置；提交仓库本身不会完成部署。权限、套餐、配额和域名要求请以 Cloudflare 控制台为准。
+
+本地检查代理逻辑使用 `node --test test_pages_proxy.mjs`；本地 Pages Functions 预览可使用 `npx wrangler pages dev static`，并在未提交的 `.dev.vars` 中提供上述三个变量。预览同样会访问真实后端，不应开放给不受信任的用户。
+
 ## 红果后端
 
 `app.py` 自动启动内置的红果公开内容后端，自动选择空闲本地端口并管理密钥。密钥不返回浏览器，也不传给视频 CDN。内置后端读取公开榜单、搜索、详情和官网播放器页面，查看完整集数时保留官网开放范围。
