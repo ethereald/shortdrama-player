@@ -66,6 +66,11 @@ test("rejects unsafe configuration, cross-origin posts, and redirects", async ()
   assert.equal((await onRequest({ request: get, env: { ...env, BACKEND_ORIGIN: "https://player.example.com" } })).status, 503);
   const post = new Request(get.url, { method: "POST", headers: { Origin: "https://evil.example.com" } });
   assert.equal((await onRequest({ request: post, env })).status, 403);
+  const config = new Request("https://player.example.com/api/config", {
+    method: "POST",
+    headers: { Origin: "https://player.example.com" },
+  });
+  assert.equal((await onRequest({ request: config, env })).status, 403);
   globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "https://evil.example.com" } });
   assert.equal((await onRequest({ request: get, env })).status, 502);
 });

@@ -50,7 +50,7 @@ python -m venv .venv
 
 Pages 托管 `static/`；Pages Functions 将同源的 `/api/*` 和 `/media/*` 请求转发给另行运行的 Python 应用。Python 服务不是 Flask 应用，也不会运行在 Pages 上。此配置需要 Cloudflare Pages、Zero Trust Access、Tunnel 和一台持续运行 Python 3.10+ 的主机；不需要 Docker 或 Cloudflare Containers。
 
-**安全前提：此应用原本仅供本机使用，不适合公开或多租户访问。** 连接设置可修改所有用户共享的后端地址和密钥，也可能访问后端主机的内部网络。必须在启用代理之前完成以下访问控制，且只允许可信用户访问。不要直接将 8790 或内置红果后端暴露到互联网；Cloudflare Tunnel 和 Access 不能代替对主机本身的保护。
+**安全前提：此应用原本仅供本机使用，不适合公开或多租户访问。** Pages 代理禁止通过界面保存连接设置，以免远程用户修改共享的后端地址和密钥；请在主机上配置这些值。必须在启用代理之前完成以下访问控制，且只允许可信用户访问。不要直接将 8790 或内置红果后端暴露到互联网；Cloudflare Tunnel 和 Access 不能代替对主机本身的保护。
 
 1. 在主机上安装本仓库的 Python 依赖，运行 `python app.py --host 127.0.0.1 --port 8790`，并保持进程运行。按需在**主机**上配置 `HONGGUO_BASE_URL` 和 `HONGGUO_API_KEY`，或使用默认内置红果后端。服务状态和媒体会话存于内存，因此应使用单个持久运行的实例，重启后会话会失效。
 2. 创建 Cloudflare Tunnel，将专用 HTTPS 主机名（例如 `backend.example.com`）指向 `http://127.0.0.1:8790`。在 Zero Trust 中为该主机名创建覆盖所有路径的自托管 Access 应用，创建服务令牌，并添加仅允许该令牌的 **Service Auth** 策略。阻止绕过 Tunnel 直接访问 Python 服务；不要把该服务令牌发给浏览器或用户。
