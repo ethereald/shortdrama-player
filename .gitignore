@@ -20,3 +20,5 @@ config.json
 Thumbs.db
 .idea/
 .vscode/
+.wrangler/
+.dev.vars*
