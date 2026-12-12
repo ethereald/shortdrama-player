@@ -1,0 +1,16 @@
+name = "shortdrama-player"
+main = "src/index.js"
+compatibility_date = "2024-11-20"
+
+[build]
+command = "npm install"
+
+[env.production]
+name = "shortdrama-player-prod"
+routes = [
+  { pattern = "shortdrama.ethereald.com/*", zone_name = "ethereald.com" }
+]
+
+[build.upload]
+format = "modules"
+main = "./src/index.js"
